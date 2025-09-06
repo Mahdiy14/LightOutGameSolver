@@ -1,0 +1,193 @@
+
+ to_matrix(L):=block(
+    if matrixp(L) then L
+    else apply('matrix,L)
+ )$
+
+
+nonzero_rows(M) := block(
+    [n, result],
+    n : length(M),
+    result : [],
+    for i:1 thru n do (
+        if not (row(M, i) = zeromatrix(1, length(M[1]))) then
+            result : endcons(row(M, i), result)
+    ),
+    return(result)
+)$
+
+remove_first_rows_cols(M, r, c) := block(
+    [rows, cols, kept_rows, kept_cols, result],
+    
+    rows : length(M),
+    cols : length(first(M)),
+
+    kept_rows : create_list(i, i, r + 1, rows),
+    kept_cols : create_list(j, j, c + 1, cols),
+
+    result : apply(matrix, makelist(
+        makelist(M[i][j], j, kept_cols),
+        i, kept_rows
+    )),
+    
+    return(result)
+)$
+
+four_basis(L) := block(
+    [A ,R, R_basis, C_basis, N_basis, N_prime_basis, m, n, i, non_zero_rows , R_basis_list , C_basis_list , N_basis_list , N_prime_basis_list , k , l],
+    A: to_matrix(L),
+    m: matrix_size(A)[1],
+    n: matrix_size(A)[2],
+    At : transpose(A),
+    nk : length(nullspace(At)),
+    mk : length(nullspace(A)),
+    kn : m  - nk,
+    
+    km : n - mk,
+    
+    R: echelon(A),
+
+    R_basis:nonzero_rows(R),
+    R_basis_list : [],
+    C_basis_list : [],
+    N_basis_list : [],
+    N_prime_basis_list : [],
+    if  R_basis = [] then R_basis : false,
+    if R_basis # false then(
+        for k:1 thru length(R_basis) do(
+            for l:1 thru length(R_basis[k]) do(
+                R_basis_list: endcons(R_basis[k][l] , R_basis_list)
+            )
+        )
+    ),
+
+    C:echelon (At),
+
+   C_basis: nonzero_rows(C),
+   if C_basis = [] then C_basis : false,
+       if C_basis # false then(
+        for k:1 thru length(C_basis) do(
+            for l:1 thru length(C_basis[k]) do(
+                C_basis_list: endcons(C_basis[k][l] , C_basis_list)
+            )
+        )
+    ),
+
+    N1 : addcol(At, ident(n)),
+
+    N :echelon (N1) ,
+   
+    N_basis:nonzero_rows(remove_first_rows_cols(N, kn , m) ),
+    if  N_basis = [] then N_basis : false,
+
+    N2 : addcol(A, ident(m)) ,
+
+    N_p:echelon (N2) ,
+
+    N_prime_basis: nonzero_rows(remove_first_rows_cols(N_p, km, n)),
+    if  N_prime_basis = [] then N_prime_basis : false,
+
+    if N_basis # false then(
+        for k:1 thru length(N_basis) do(
+            for l:1 thru length(N_basis[k]) do(
+                N_basis_list: endcons(N_basis[k][l] , N_basis_list)
+            )
+        )
+    ),
+    if N_prime_basis # false then(
+        for k:1 thru length(N_prime_basis) do(
+            for l:1 thru length(N_prime_basis[k]) do(
+                N_prime_basis_list: endcons(N_prime_basis[k][l] , N_prime_basis_list)
+            )
+        )
+    ),
+
+    if  N_basis_list = [] then N_basis_list : false,
+    if  N_prime_basis_list = [] then N_prime_basis_list : false,
+    [R_basis_list, C_basis_list, N_basis_list, N_prime_basis_list]
+)$
+
+
+
+particular_solution(A ,b):=block(
+    [B , N_basis , i , nonzero_N_basis , result],
+    B : to_matrix(A),
+    B : addcol(B , -1*b),
+    N_basis :[],
+    nonzero_N_basis:[],
+    result : [],
+    N_basis : four_basis(B)[3],
+    for i:1 thru length(N_basis) do(
+        if N_basis[i][length(N_basis[i])] # 0 then nonzero_N_basis : endcons(N_basis[i] , nonzero_N_basis)
+    ),
+    if length(nonzero_N_basis) # 0 then(
+        for i:1 thru (length(nonzero_N_basis[1])-1) do(
+            result : endcons(nonzero_N_basis[1][i]/nonzero_N_basis[1][length(nonzero_N_basis[1])] , result)
+        )
+    ),
+    if length(result) = 0 then return(false)
+    else return(result)
+)$
+
+ reach_target_state(S,T):=block(
+    [R ,R_list , sol , eqs ,temp_list ,A , B , C , I , Z , c_vector ,n , X , a, b , temp_t , result],
+
+    S : to_matrix(S),
+    T : to_matrix(T),
+    n : length(S),
+    X : [],
+    B : ident(n),  
+    I : ident(n),
+    Z : zeromatrix(n,n),
+    A :zeromatrix(n,n),
+    R :zeromatrix(n*n,n*n),
+    R_list : [],
+    temp_list :[],
+    c_vector : [],
+    eqs : [],
+    sol :[],
+    result :[],
+    temp_t :[],
+    for i:1 thru n do(
+        X : endcons(makelist(concat(x,i,j) , j , n) , X)
+    ),
+    X : flatten(X),
+    C : T - S,
+    for i : 1 thru n do(
+        for j : 1 thru n do(
+            c_vector : endcons(C[i][j] , c_vector),
+            if i = j-1 or j = i-1 then B[i][j] : 1
+        )
+    ),
+    for i:1 thru n do(
+        for j:1 thru n do(
+            if i = j then A[i][j]:B
+            else if i=j-1 or j = i-1 then A[i][j]:I
+            else A[i][j] : Z
+        )
+    ),
+    for i:1 thru n do(
+        for j : 1 thru n do(
+            for k:1 thru n do(
+                temp_list : endcons(A[i][k][j] , temp_list)
+            ),
+        R_list: endcons(flatten(temp_list),R_list),
+        temp_list :[]
+        )
+    ),
+    R : to_matrix(R_list),
+    modulus:2,
+    sol :particular_solution(R,c_vector),
+    modulus:false,
+    if sol = false then return(false),
+    for i:1 thru n*n do(
+        if sol[i] = 1 then(
+            if mod(i,n) = 0 then a: n
+            else a : mod(i,n),
+            b : 1 + (i-a)/n,
+            result : endcons([b,a] , result)
+        )
+    ),
+    result
+
+ )$
